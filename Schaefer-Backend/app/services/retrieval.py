@@ -21,7 +21,7 @@ _db           = _mongo_client["featureDB"]["songsections"]
 # )
 
 llm_model = Llama(
-    model_path="C:/project/Schaefer/app/LLM/capybarahermes-2.5-mistral-7b.Q4_K_M.gguf",
+    model_path="C:/Schaefer/Schaefer-Backend/app/LLM/capybarahermes-2.5-mistral-7b.Q4_K_M.gguf",
     n_ctx=2048,
     n_threads=2010,
     n_gpu_layers=20,
@@ -33,29 +33,36 @@ def parse_intent(query: str) -> str:
     sections = _db.distinct("sections")
     if not sections:
         sections = ['none']
-    prompt = (
-        "You are an intent parser.  Given a single query, you MUST respond with exactly one "
-        "of these sections (or 'none'): "
-        + ", ".join(sections)
-        + ".\n\n"
-        f"Query: {query}\n"
-        "Section:"
-    )
-    print(prompt)
-    inputs = tokeniser(prompt, return_tensors="pt").to(model.device)
-    prompt_len = inputs["input_ids"].shape[-1]
+    query_words = query.split()
+    for word in query_words:
+        for sec in sections:
+            if word.lower() == sec.lower():
+                return word
+    return "none"
+             
+    # prompt = (
+    #     "You are an intent parser.  Given a single query, you MUST respond with exactly one "
+    #     "of these sections (or 'none'): "
+    #     + ", ".join(sections)
+    #     + ".\n\n"
+    #     f"Query: {query}\n"
+    #     "Section:"
+    # )
+    # print(prompt)
+    # inputs = tokeniser(prompt, return_tensors="pt").to(model.device)
+    # prompt_len = inputs["input_ids"].shape[-1]
 
-    out = model.generate(
-        **inputs,
-        max_new_tokens=5,      
-        do_sample=False,
-        num_beams=1,
-        eos_token_id=tokeniser.eos_token_id,
-        pad_token_id=tokeniser.eos_token_id
-    )
+    # out = model.generate(
+    #     **inputs,
+    #     max_new_tokens=5,      
+    #     do_sample=False,
+    #     num_beams=1,
+    #     eos_token_id=tokeniser.eos_token_id,
+    #     pad_token_id=tokeniser.eos_token_id
+    # )
 
-    new_tokens = out[0, prompt_len:]
-    return tokeniser.decode(new_tokens, skip_special_tokens=True).splitlines()[0].strip()
+    # new_tokens = out[0, prompt_len:]
+    # return tokeniser.decode(new_tokens, skip_special_tokens=True).splitlines()[0].strip()
 
 
 
@@ -92,7 +99,7 @@ def retrieve_relevant_info(query:str, section):
     
 
 def build_prompt(query: str):
-    section = "Outro"
+    section = parse_intent(query)
     relevant_info = retrieve_relevant_info(query, section)
     features      = retrieve_features(section)
     prompt = (
